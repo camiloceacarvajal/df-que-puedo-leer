@@ -21,7 +21,7 @@
 
 Como DF cierra algunas notas después de publicarlas, recuerda las que abren solo 2 horas y las cerradas 2 días.
 
-Medido el 17-12-2026, sin cuenta: se abrieron las 26 notas marcadas LIBRE en ocho páginas de df.cl y ninguna salió cortada. De 7 notas
+Medido el 17-12-2026, sin cuenta: se abrieron las 26 notas marcadas LIBRE en seis páginas de df.cl y ninguna salió cortada. De 7 notas
 GASTA CUPO abiertas seguidas, DF cortó 2, y las 2 pasaron a SIN CUPO.
 
 ## Cómo busca
