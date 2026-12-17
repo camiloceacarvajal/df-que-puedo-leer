@@ -82,3 +82,7 @@ La comparación de titulares toma ideas, sin copiar código, de [JavFuentes/siby
 [Just-Rice/groundish-news](https://github.com/Just-Rice/groundish-news).
 
 Proyecto personal, sin relación con Diario Financiero.
+
+## Licencia
+
+MIT. El texto está en [`LICENSE`](LICENSE).
