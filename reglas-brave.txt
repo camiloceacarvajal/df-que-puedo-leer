@@ -1,0 +1,5 @@
+! df.cl: quita el anuncio emergente que tapa la nota (ej.: «Tienda DF», packs de nieve)
+! Solo actua si la ventana es un anuncio con su propia X. No toca el inicio de sesion ni la suscripcion.
+df.cl##.tp-modal:has(iframe[src*="/checkout/template/"]):has(.tp-close.tp-active)
+df.cl##body:has(> .tp-modal iframe[src*="/checkout/template/"]):has(> .tp-modal .tp-close.tp-active):not(:has(.tp-modal iframe[src*="/checkout/offer/"])) > .tp-backdrop
+df.cl##body.tp-modal-open:has(> .tp-modal iframe[src*="/checkout/template/"]):has(> .tp-modal .tp-close.tp-active):not(:has(.tp-modal iframe[src*="/checkout/offer/"])):style(overflow: auto !important)

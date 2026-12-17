@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "DF: qué puedo leer",
+  "version": "2.2",
+  "description": "En df.cl quita lo que tapa las noticias, marca las notas libres y cerradas, y busca las cerradas en otros medios.",
+  "icons": { "16": "icono16.png", "48": "icono48.png", "128": "icono128.png" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://news.google.com/*", "https://www.bing.com/*"],
+  "background": { "service_worker": "fondo.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.df.cl/*", "https://df.cl/*"],
+      "css": ["pagina.css"],
+      "js": ["busqueda.js", "pagina.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://buy.tinypass.com/checkout/offer/show*"],
+      "js": ["invitacion.js"],
+      "run_at": "document_end",
+      "all_frames": true
+    }
+  ],
+  "action": { "default_popup": "menu.html", "default_title": "DF: qué puedo leer" }
+}

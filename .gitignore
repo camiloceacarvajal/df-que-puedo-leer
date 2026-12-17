@@ -1,0 +1,6 @@
+# Notas personales del equipo; la guía pública es README.md
+LEEME.md
+__pycache__/
+*.zip
+*.crx
+*.pem
