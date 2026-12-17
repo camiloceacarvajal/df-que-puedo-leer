@@ -1,88 +1,75 @@
+![DF: qué puedo leer. Marca qué notas de df.cl son libres y busca las cerradas en otros medios](docs/portada.png)
+
 # DF: qué puedo leer
 
-Extensión para Brave y Chrome (Manifest V3) que ordena la lectura de [df.cl](https://www.df.cl): quita el anuncio que tapa la página,
-marca qué notas son libres y cuáles cerradas, y busca las cerradas **en otros medios**.
+**Extensión para Brave y Chrome que te dice qué notas de [df.cl](https://www.df.cl) puedes leer gratis, y busca las demás en otros medios.**
+También quita el anuncio que tapa la página.
 
-**No abre las notas para suscriptores** ni cambia el cupo de lectura de DF. Si una nota está cerrada, te lleva a otro medio que
-publicó la misma noticia.
+[**⬇ Descargar**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Detalles técnicos](docs/DETALLES.md)
 
-| | |
-|---|---|
-| Manifiesto | MV3, JavaScript sin dependencias ni compilación |
-| Permisos | `storage`, y acceso a Google Noticias y Bing Noticias para buscar |
-| Dónde corre | Solo en `df.cl` y en la ventana de invitación de DF (`buy.tinypass.com`) |
-| Versión | 2.2 |
-
-## Instalar
-
-1. Descarga el repositorio (**Code → Download ZIP**, y descomprímelo) o clónalo.
-2. Abre `brave://extensions` (o `chrome://extensions`) y enciende **Modo de desarrollador**.
-3. Pulsa **Cargar descomprimida** y elige la carpeta `extension`.
-4. Recarga df.cl.
-
-No borres ni muevas esa carpeta: el navegador usa la extensión desde ahí. Si cambias un archivo, pulsa la flecha circular de la
-extensión en `brave://extensions` y recarga df.cl.
+> **Importante:** no abre las notas para suscriptores. Si una está cerrada, te lleva a otro medio que publicó la misma noticia.
 
 ## Qué hace
 
-- **Quita el anuncio emergente** que tapa la página, si trae su propia X.
-- **Cierra la ventana «Sigue leyendo con DF»** pulsando su propia X. Si no trae X, no la toca.
-- **Marca cada titular** como LIBRE o CERRADA, con la marca que trae la propia página.
-- **Busca la noticia en otros medios** y separa «la misma noticia» de «el mismo tema» (últimos 21 días).
-- **Botón verde «Leer en …»** bajo el titular de una nota cerrada: abre el mejor resultado, de preferencia uno sin suscripción.
-- **Menú del icono:** ver solo notas libres, elegir si busca sola, si cierra la invitación y si oculta el «Asistente DF».
+### 1. Marca cada titular
 
-## Cómo busca
+![Cuatro titulares de ejemplo, dos con la etiqueta LIBRE y dos con la etiqueta CERRADA](docs/etiquetas.png)
 
-1. `busqueda.js` elige entre 2 y 6 palabras del titular: prefiere nombres propios, siglas, cifras y sustantivos antes que verbos.
-2. `fondo.js` las consulta en los RSS de Google Noticias y Bing Noticias. Si hay pocos resultados, prueba con otras palabras.
-3. `busqueda.js` compara los titulares (iguala plurales y sinónimos), les pone nota y los ordena.
-4. `pagina.js` muestra el panel y el botón. Guarda los resultados 3 horas para no repetir la consulta.
+**LIBRE** se puede leer. **CERRADA** es para suscriptores: púlsala para buscar esa noticia en otros medios.
 
-## Límites
+### 2. Busca las cerradas en otros medios
 
-- No encuentra todo. Medido el 17-12-2026 con 50 notas cerradas: propuso «la misma noticia» en 28, y al leerlas unas 20 lo eran
-  claramente. Mira el titular antes de abrirla.
-- Las entrevistas, columnas y exclusivas casi nunca están en otra parte.
-- Depende de cómo está hecha la página de DF: si la cambian, algo puede dejar de funcionar.
+![Nota de ejemplo con el botón verde «Leer en Diario Ejemplo» y el panel «En otros medios»](docs/otros-medios.png)
 
-## Privacidad
+Al abrir una nota cerrada aparece un **botón verde** que lleva al mejor resultado, y un panel con el resto. Primero van los medios que no piden suscripción.
 
-A Google y a Bing solo les llegan esas palabras del titular, sin cookies ni cuenta. No hay servidor propio ni estadísticas. Las
-preferencias y los resultados quedan en el navegador.
+### 3. Quita lo que tapa la página
 
-## Solo quitar el anuncio, sin la extensión (Brave en Linux)
+Oculta el anuncio emergente y cierra la ventana «Sigue leyendo con DF» con su propia ×.
 
-`reglas-brave.txt` trae tres reglas para los filtros de Brave. Con Brave cerrado:
+<sub>Las imágenes usan noticias y medios inventados.</sub>
 
-```bash
-python3 poner-reglas.py
-```
+## Instalar
 
-Antes de cambiar nada deja un respaldo de la configuración. Para quitarlas: `python3 poner-reglas.py --quitar`.
+1. [**Descarga el ZIP**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) y descomprímelo en una carpeta que no vayas a borrar.
+2. Escribe `brave://extensions` en la barra de direcciones (en Chrome, `chrome://extensions`).
+3. Enciende **Modo de desarrollador**, arriba a la derecha.
+4. Pulsa **Cargar descomprimida** y elige la carpeta `extension`, que está dentro de `df-que-puedo-leer-main`.
 
-A mano: en `brave://settings/shields/filters`, enciende el **Modo desarrollador**, pega el contenido de `reglas-brave.txt` en
-**Crear filtros personalizados** y guarda los cambios.
+Listo. Recarga df.cl.
 
-## Archivos
+Con el icono de la extensión puedes ver **solo las notas libres**, apagar la búsqueda automática u ocultar el botón «Asistente DF».
 
-| Archivo | Para qué |
-|---|---|
-| `extension/manifest.json` | Permisos y páginas donde corre |
-| `extension/pagina.js`, `pagina.css` | Marcas, panel, botón y anuncio |
-| `extension/busqueda.js` | Elegir palabras y ordenar resultados |
-| `extension/fondo.js` | Consultas a Google y Bing |
-| `extension/invitacion.js` | Cerrar la invitación con su X |
-| `extension/menu.html`, `menu.js` | Menú del icono |
-| `poner-reglas.py`, `reglas-brave.txt` | Reglas de Brave, opcionales |
+## Preguntas
 
-## Créditos
+<details>
+<summary><b>¿Siempre encuentra la noticia?</b></summary>
 
-La comparación de titulares toma ideas, sin copiar código, de [JavFuentes/sibylla](https://github.com/JavFuentes/sibylla) y
-[Just-Rice/groundish-news](https://github.com/Just-Rice/groundish-news).
+No. En una prueba con 50 notas cerradas propuso «la misma noticia» en 28, y unas 20 lo eran claramente. Las entrevistas, columnas y exclusivas casi nunca están en otra parte. Mira el titular antes de abrirla.
+</details>
 
-Proyecto personal, sin relación con Diario Financiero.
+<details>
+<summary><b>¿Qué datos envía?</b></summary>
+
+Solo entre 2 y 6 palabras del titular, a Google Noticias y Bing Noticias, sin cookies ni cuenta. Lo demás queda en tu navegador.
+</details>
+
+<details>
+<summary><b>Algo dejó de funcionar</b></summary>
+
+Lo más probable es que DF haya cambiado su página. Abre un [issue](https://github.com/camiloceacarvajal/df-que-puedo-leer/issues) con una captura.
+</details>
+
+<details>
+<summary><b>¿Cómo la actualizo o la quito?</b></summary>
+
+Para actualizar, descarga el ZIP otra vez, reemplaza la carpeta y pulsa la flecha circular de la extensión en `brave://extensions`. Para quitarla, usa el botón **Quitar** en esa misma página.
+</details>
+
+## Para quien programa
+
+JavaScript sin dependencias, Manifest V3. Cómo elige las palabras, cómo compara los titulares y cómo quitar el anuncio sin la extensión: [docs/DETALLES.md](docs/DETALLES.md).
 
 ## Licencia
 
-MIT. El texto está en [`LICENSE`](LICENSE).
+[MIT](LICENSE). Proyecto personal, sin relación con Diario Financiero.
