@@ -1,8 +1,21 @@
 (() => {
-  const TOPE_CONSULTAS = 30, A_LA_VEZ = 2, VIGENCIA = 7 * 864e5;
+  const TOPE_CONSULTAS = 40, A_LA_VEZ = 2, HORA = 36e5;
   const pagina = document.documentElement;
 
-  // ---------- ¿La nota es libre o cerrada? ----------
+  // ---------- ¿La nota se puede leer? ----------
+  // libre: siempre abre (opinión y videos). cupo: DF la llama «libre», pero solo abre si quedan lecturas gratis.
+  // full: para suscriptores. muro: era de cupo y, al abrirla, DF la cortó porque el cupo se había acabado.
+  const tipoDe = (acceso, fid) => !acceso ? "" : acceso !== "libre" ? "full" : /^fid_(opinion|video)/.test(fid || "") ? "libre" : "cupo";
+  const MARCAS = {
+    libre: { clase: "dfx-libre", texto: "LIBRE" },
+    cupo: { clase: "dfx-cupo", texto: "GASTA CUPO", ayuda: "Abre solo si te quedan lecturas gratis en DF. Pulsa para buscarla en otros medios." },
+    full: { clase: "dfx-cerrada", texto: "CERRADA · otros medios", ayuda: "Es para suscriptores. Pulsa para buscarla en otros medios." },
+    muro: { clase: "dfx-cerrada", texto: "SIN CUPO · otros medios", ayuda: "DF no te dejó abrirla porque se acabaron tus lecturas gratis. Pulsa para buscarla en otros medios." }
+  };
+  // DF cierra algunas notas horas después de publicarlas: lo que abre se vuelve a mirar pronto.
+  const VIGENCIA = { libre: 2 * HORA, cupo: 2 * HORA, muro: 12 * HORA, full: 48 * HORA, "": 24 * HORA };
+  const vigente = v => Date.now() - v.t < (VIGENCIA[v.a] || 0);
+
   const rutaDe = t => {
     const a = t.closest("a[href]") || t.querySelector("a[href]");
     if (!a) return null;
@@ -17,12 +30,12 @@
     memoria[ruta] = { a: acceso, t: Date.now() };
     clearTimeout(guardado);
     guardado = setTimeout(() => {
-      const vivas = Object.entries(memoria).filter(([, v]) => Date.now() - v.t < VIGENCIA).sort((x, y) => y[1].t - x[1].t).slice(0, 600);
-      chrome.storage.local.set({ memoria: Object.fromEntries(vivas) });
+      const vivas = Object.entries(memoria).filter(([, v]) => vigente(v)).sort((x, y) => y[1].t - x[1].t).slice(0, 600);
+      chrome.storage.local.set({ memoria2: Object.fromEntries(vivas) });
     }, 800);
   };
 
-  // Lee solo el encabezado de la nota, hasta el dato de acceso, y corta la descarga ahí.
+  // Lee solo el encabezado de la nota, hasta los datos de acceso y de sección, y corta la descarga ahí.
   async function consultar(ruta) {
     const corte = new AbortController();
     const r = await fetch(location.origin + ruta, { signal: corte.signal, credentials: "omit" });
@@ -33,9 +46,9 @@
         const { done, value } = await lector.read();
         if (done) break;
         texto += letras.decode(value, { stream: true });
-        const m = texto.match(/dfc-acceso"\s+content="([a-z]*)"/);
-        if (m) return m[1];
-        if (texto.includes("</head>")) break;
+        const acceso = texto.match(/dfc-acceso"\s+content="([a-z]*)"/)?.[1], fid = texto.match(/dfc-fid"\s+content="([a-z_]*)"/)?.[1];
+        if (acceso && (acceso !== "libre" || fid)) return tipoDe(acceso, fid);
+        if (texto.includes("</head>")) return tipoDe(acceso, fid);
       }
       return "";
     } finally { corte.abort(); }
@@ -57,21 +70,22 @@
     }
   }, { rootMargin: "200px" });
 
-  function pintar(ruta, acceso) {
-    if (!acceso) return;
+  function pintar(ruta, tipo) {
+    const marca = MARCAS[tipo];
+    if (!marca) return;
     for (const t of titulos.get(ruta) || []) {
       if (t.dataset.dfx) continue;
-      t.dataset.dfx = acceso;
-      const libre = acceso === "libre", titulo = t.textContent.replace(/\s+/g, " ").trim();
-      const m = document.createElement(libre ? "span" : "button");
-      m.className = "dfx-marca " + (libre ? "dfx-libre" : "dfx-cerrada");
-      m.textContent = libre ? "LIBRE" : "CERRADA · otros medios";
-      if (!libre) {
+      t.dataset.dfx = tipo;
+      const titulo = t.textContent.replace(/\s+/g, " ").trim();
+      const m = document.createElement(marca.ayuda ? "button" : "span");
+      m.className = "dfx-marca " + marca.clase;
+      m.textContent = marca.texto;
+      if (marca.ayuda) {
         m.type = "button";
-        m.title = "Buscar esta noticia en otros medios";
+        m.title = marca.ayuda;
         m.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); abrirPanel(titulo); });
-        (t.closest("article, .card, .card__horizontal") || t).classList.add("dfx-tarjeta-cerrada");
       }
+      if (marca.clase === "dfx-cerrada") (t.closest("article, .card, .card__horizontal") || t).classList.add("dfx-tarjeta-cerrada");
       t.prepend(m);
     }
   }
@@ -181,9 +195,9 @@
 
   // ---------- Botón bajo el titular de una nota cerrada: abre la misma noticia en el mejor medio hallado ----------
   let boton;
-  function ponerBoton(titulo) {
+  function ponerBoton(titulo, motivo) {
     const h1 = document.querySelector("h1");
-    if (!h1) return;
+    if (!h1 || boton) return;
     const caja = document.createElement("div"), s = caja.attachShadow({ mode: "open" });
     s.innerHTML = `<style>
       :host { all: initial; display: block; }
@@ -192,7 +206,7 @@
       b { display: block; font-size: 18px; }
     </style><a role="button" tabindex="0"><b></b><span></span></a>`;
     const a = s.querySelector("a");
-    boton = { a, grande: s.querySelector("b"), chico: s.querySelector("span") };
+    boton = { a, motivo, grande: s.querySelector("b"), chico: s.querySelector("span") };
     const alPanel = e => { if (!a.href && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirPanel(titulo); } };
     a.addEventListener("click", alPanel); a.addEventListener("keydown", alPanel);
     h1.after(caja);
@@ -207,7 +221,7 @@
       boton.chico.textContent = n.titulo + (n.pago ? " · puede pedir suscripción" : "");
     } else {
       boton.grande.textContent = "Buscar en otros medios";
-      boton.chico.textContent = hallado ? "No encontré la misma noticia. Aquí puedes ver temas parecidos y seguir buscando." : "Esta nota es para suscriptores de DF.";
+      boton.chico.textContent = hallado ? "No encontré la misma noticia. Aquí puedes ver temas parecidos y seguir buscando." : boton.motivo;
     }
   }
 
@@ -227,7 +241,17 @@
 
   // ---------- Arranque ----------
   const tituloNota = () => (document.querySelector("h1")?.textContent || document.querySelector('meta[property="og:title"]')?.content || "").replace(/\s+/g, " ").trim();
-  const accesoNota = document.querySelector('meta[name="cXenseParse:dfc-acceso"]')?.content;
+  const dato = n => document.querySelector(`meta[name="cXenseParse:${n}"]`)?.content;
+  const accesoNota = dato("dfc-acceso"), tipoNota = tipoDe(accesoNota, dato("dfc-fid"));
+
+  // Nota de cupo: si DF la corta, muestra su oferta dentro del texto. Solo se mira si está; no se toca.
+  function vigilarCupo(alCortar) {
+    const fin = Date.now() + 60000;
+    (function mirar() {
+      if ([...document.querySelectorAll('#articleFree iframe[src*="/checkout/offer/show"]')].some(f => f.offsetHeight > 150)) return alCortar();
+      if (Date.now() < fin) setTimeout(mirar, 700);
+    })();
+  }
 
   chrome.runtime.onMessage.addListener((m, quien, responder) => {
     if (m?.tipo !== "buscar-esta") return;
@@ -238,15 +262,16 @@
   const CLASES = { soloLibres: "dfx-solo-libres", ocultarAsistente: "dfx-sin-asistente" };
   chrome.storage.onChanged.addListener(c => { for (const k in CLASES) if (c[k]) pagina.classList.toggle(CLASES[k], !!c[k].newValue); });
 
-  chrome.storage.local.remove("busquedas"); // resultados de la versión anterior
-  chrome.storage.local.get({ memoria: {}, soloLibres: false, ocultarAsistente: false, buscarSolo: true }).then(o => {
-    for (const [r, v] of Object.entries(o.memoria)) if (Date.now() - v.t < VIGENCIA) memoria[r] = v;
+  chrome.storage.local.remove(["busquedas", "memoria"]); // datos de versiones anteriores
+  chrome.storage.local.get({ memoria2: {}, soloLibres: false, ocultarAsistente: false, buscarSolo: true }).then(o => {
+    for (const [r, v] of Object.entries(o.memoria2)) if (vigente(v)) memoria[r] = v;
     for (const k in CLASES) pagina.classList.toggle(CLASES[k], o[k]);
     revisar();
     let espera; new MutationObserver(() => { clearTimeout(espera); espera = setTimeout(revisar, 400); }).observe(document.body, { childList: true, subtree: true });
-    if (accesoNota && accesoNota !== "libre" && tituloNota()) {
-      ponerBoton(tituloNota());
-      if (o.buscarSolo) abrirPanel(tituloNota());
-    }
+    const titulo = tituloNota(), ayudar = motivo => { ponerBoton(titulo, motivo); if (o.buscarSolo) abrirPanel(titulo); };
+    if (!tipoNota || !titulo) return;
+    recordar(location.pathname, tipoNota);
+    if (tipoNota === "full") ayudar("Esta nota es para suscriptores de DF.");
+    if (tipoNota === "cupo") vigilarCupo(() => { recordar(location.pathname, "muro"); ayudar("Se acabaron tus lecturas gratis de DF por ahora."); });
   });
 })();

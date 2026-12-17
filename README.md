@@ -1,8 +1,8 @@
-![DF: qué puedo leer. Marca qué notas de df.cl son libres y busca las cerradas en otros medios](docs/portada.png)
+![DF: qué puedo leer. Marca qué notas de df.cl abren y busca las cerradas en otros medios](docs/portada.png)
 
 # DF: qué puedo leer
 
-**Extensión para Brave y Chrome que te dice qué notas de [df.cl](https://www.df.cl) puedes leer gratis, y busca las demás en otros medios.**
+**Extensión para Brave y Chrome que te dice qué notas de [df.cl](https://www.df.cl) puedes abrir, y busca las demás en otros medios.**
 También quita el anuncio que tapa la página.
 
 [**⬇ Descargar**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Detalles técnicos](docs/DETALLES.md)
@@ -13,15 +13,22 @@ También quita el anuncio que tapa la página.
 
 ### 1. Marca cada titular
 
-![Cuatro titulares de ejemplo, dos con la etiqueta LIBRE y dos con la etiqueta CERRADA](docs/etiquetas.png)
+![Cuatro titulares de ejemplo con las etiquetas LIBRE, GASTA CUPO, CERRADA y SIN CUPO](docs/etiquetas.png)
 
-**LIBRE** se puede leer. **CERRADA** es para suscriptores: púlsala para buscar esa noticia en otros medios.
+| Etiqueta | Qué significa |
+|---|---|
+| **LIBRE** | Abre sin gastar lecturas: opinión y videos. |
+| **GASTA CUPO** | Abre solo si te quedan lecturas gratis. DF da unas pocas cada cierto tiempo. |
+| **CERRADA** | Es para suscriptores. |
+| **SIN CUPO** | Intentaste abrirla y DF la cortó porque se acabaron tus lecturas gratis. |
+
+Pulsa cualquiera de las tres últimas para buscar esa noticia en otros medios.
 
 ### 2. Busca las cerradas en otros medios
 
 ![Nota de ejemplo con el botón verde «Leer en Diario Ejemplo» y el panel «En otros medios»](docs/otros-medios.png)
 
-Al abrir una nota cerrada aparece un **botón verde** que lleva al mejor resultado, y un panel con el resto. Primero van los medios que no piden suscripción.
+Al abrir una nota cerrada, o una que DF corta por falta de cupo, aparece un **botón verde** que lleva al mejor resultado, y un panel con el resto. Primero van los medios que no piden suscripción.
 
 ### 3. Quita lo que tapa la página
 
@@ -38,7 +45,7 @@ Oculta el anuncio emergente y cierra la ventana «Sigue leyendo con DF» con su 
 
 Listo. Recarga df.cl.
 
-Con el icono de la extensión puedes ver **solo las notas libres**, apagar la búsqueda automática u ocultar el botón «Asistente DF».
+Con el icono de la extensión puedes **ocultar las notas cerradas**, apagar la búsqueda automática u ocultar el botón «Asistente DF».
 
 ## Preguntas
 
@@ -49,9 +56,15 @@ No. En una prueba con 50 notas cerradas propuso «la misma noticia» en 28, y un
 </details>
 
 <details>
+<summary><b>¿Por qué «GASTA CUPO» y no «LIBRE»?</b></summary>
+
+Porque DF llama «libres» a esas notas, pero las corta cuando se acaban tus lecturas gratis. La extensión no puede saber de antemano cuántas te quedan, y no cambia ese límite.
+</details>
+
+<details>
 <summary><b>¿Qué datos envía?</b></summary>
 
-Solo entre 2 y 6 palabras del titular, a Google Noticias y Bing Noticias, sin cookies ni cuenta. Lo demás queda en tu navegador.
+A Google Noticias y Bing Noticias, solo entre 2 y 6 palabras del titular, sin cookies ni cuenta. A df.cl le pide las notas que no traen candado, para leer su tipo. Lo demás queda en tu navegador.
 </details>
 
 <details>
