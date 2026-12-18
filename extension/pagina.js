@@ -16,14 +16,14 @@
   const VIGENCIA = { libre: 2 * HORA, cupo: 2 * HORA, muro: 12 * HORA, full: 48 * HORA, "": 24 * HORA };
   const vigente = v => Date.now() - v.t < (VIGENCIA[v.a] || 0);
 
-  const rutaDe = t => {
-    const a = t.closest("a[href]") || t.querySelector("a[href]");
-    if (!a) return null;
-    const u = new URL(a.href, location.href);
-    const tramos = u.pathname.split("/").filter(Boolean);
-    const esNota = /(^|\.)df\.cl$/.test(u.hostname) && (tramos.length >= 3 || (tramos.at(-1) || "").split("-").length >= 4) && !tramos.includes("p") && tramos[0] !== "noticias";
-    return esNota ? u.pathname : null;
+  // El enlace de la nota. Algunas tarjetas traen antes otro, el de la sección («Empresas»), que no sirve.
+  const rutaNota = a => {
+    const u = new URL(a.href, location.href), tramos = u.pathname.split("/").filter(Boolean);
+    return /(^|\.)df\.cl$/.test(u.hostname) && (tramos.length >= 3 || (tramos.at(-1) || "").split("-").length >= 4) && !tramos.includes("p") && tramos[0] !== "noticias" ? u.pathname : null;
   };
+  const enlaceDe = t => [t.closest("a[href]"), ...t.querySelectorAll("a[href]")].find(a => a && rutaNota(a));
+  const rutaDe = t => { const a = enlaceDe(t); return a ? rutaNota(a) : null; };
+  const limpio = t => (t || "").replace(/\s+/g, " ").trim();
 
   let memoria = {}, guardado;
   const recordar = (ruta, acceso) => {
@@ -35,8 +35,8 @@
     }, 800);
   };
 
-  // Lee solo el encabezado de la nota, hasta los datos de acceso y de sección, y corta la descarga ahí.
-  async function consultar(ruta) {
+  // Lee solo el encabezado de la nota y corta la descarga apenas «listo» encuentra lo que busca.
+  async function leerCabeza(ruta, listo) {
     const corte = new AbortController();
     const r = await fetch(location.origin + ruta, { signal: corte.signal, credentials: "omit" });
     const lector = r.body.getReader(), letras = new TextDecoder();
@@ -46,12 +46,20 @@
         const { done, value } = await lector.read();
         if (done) break;
         texto += letras.decode(value, { stream: true });
-        const acceso = texto.match(/dfc-acceso"\s+content="([a-z]*)"/)?.[1], fid = texto.match(/dfc-fid"\s+content="([a-z_]*)"/)?.[1];
-        if (acceso && (acceso !== "libre" || fid)) return tipoDe(acceso, fid);
-        if (texto.includes("</head>")) return tipoDe(acceso, fid);
+        if (listo(texto) || texto.includes("</head>")) break;
       }
-      return "";
+      return texto;
     } finally { corte.abort(); }
+  }
+  async function consultar(ruta) {
+    const dato = (t, n) => t.match(new RegExp(n + '"\\s+content="([a-z_]*)"'))?.[1];
+    const t = await leerCabeza(ruta, t => { const a = dato(t, "dfc-acceso"); return a && (a !== "libre" || dato(t, "dfc-fid")); });
+    return tipoDe(dato(t, "dfc-acceso"), dato(t, "dfc-fid"));
+  }
+  // La bajada y la hora de la nota ayudan a buscarla mejor.
+  async function detalles(ruta) {
+    const d = new DOMParser().parseFromString(await leerCabeza(ruta, () => false), "text/html");
+    return { bajada: d.querySelector('meta[property="og:description"]')?.content || "", hora: d.querySelector('meta[name="cXenseParse:recs:publishtime"]')?.content };
   }
 
   const titulos = new Map(); // ruta -> titulares en la página
@@ -76,14 +84,14 @@
     for (const t of titulos.get(ruta) || []) {
       if (t.dataset.dfx) continue;
       t.dataset.dfx = tipo;
-      const titulo = t.textContent.replace(/\s+/g, " ").trim();
+      const enlace = enlaceDe(t), titulo = limpio(enlace && t.contains(enlace) ? enlace.textContent : t.textContent);
       const m = document.createElement(marca.ayuda ? "button" : "span");
       m.className = "dfx-marca " + marca.clase;
       m.textContent = marca.texto;
       if (marca.ayuda) {
         m.type = "button";
         m.title = marca.ayuda;
-        m.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); abrirPanel(titulo); });
+        m.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); abrirPanel({ titulo, ruta }); });
       }
       if (marca.clase === "dfx-cerrada") (t.closest("article, .card, .card__horizontal") || t).classList.add("dfx-tarjeta-cerrada");
       t.prepend(m);
@@ -134,51 +142,50 @@
   // Google y Bing traen los mismos datos con nombres distintos. Solo se aceptan enlaces web normales.
   const leerNotas = (xml, fuente) => [...new DOMParser().parseFromString(xml, "text/xml").querySelectorAll("item")].map(i => {
     const dato = n => i.getElementsByTagName(n)[0]?.textContent.trim() || "";
-    let enlace = dato("link"), sitio = i.querySelector("source")?.getAttribute("url") || "", medio = dato("source"), resumen = "";
+    let enlace = dato("link"), sitio = i.querySelector("source")?.getAttribute("url") || "", medio = dato("source"), resumen = "", fecha = Date.parse(dato("pubDate"));
     if (fuente === "bing") {
+      fecha = Math.min(Date.now(), fecha + 8 * 36e5); // Bing da la hora de California como si fuera la universal
       try { enlace = new URL(enlace).searchParams.get("url") || enlace; } catch { }
       sitio = enlace; medio = dato("News:Source"); resumen = dato("description");
     }
     let host = ""; try { host = new URL(sitio).hostname.replace(/^www\./, ""); } catch { }
     if (!medio || /^https?:/.test(medio)) medio = host;
-    return { titulo: dato("title"), enlace, sitio, medio, resumen, fecha: Date.parse(dato("pubDate")) };
+    return { titulo: dato("title"), enlace, sitio, medio, resumen, fecha };
   }).filter(n => /^https?:\/\//.test(n.enlace) && n.titulo);
 
   const RECUERDO = 3 * 36e5; // repetir una búsqueda antes de 3 horas usa lo ya encontrado
-  async function buscar(titulo, alAvanzar) {
-    const { busquedas3: busquedas } = await chrome.storage.local.get({ busquedas3: {} });
-    if (Date.now() - busquedas[titulo]?.t < RECUERDO) return { hallado: busquedas[titulo].h };
-    const [larga, media, corta, otra] = DFX.consultas(titulo);
-    let notas = [], errores = [], hallado = { misma: [], tema: [] };
-    const pedir = async (fuente, palabras) => {
-      if (!palabras) return;
-      const r = await chrome.runtime.sendMessage({ tipo: "buscar", fuente, palabras }).catch(() => ({ error: "recarga la página" }));
-      if (!r?.xml) { errores.push(r?.error || "sin respuesta"); return; }
-      notas = notas.concat(leerNotas(r.xml, fuente)); hallado = DFX.ordenar(titulo, notas);
-      if (hallado.misma.length) alAvanzar(hallado);
-    };
-    await Promise.all([pedir("google", larga), pedir("bing", media || larga)]);
-    if (hallado.misma.length < 3) await Promise.all([pedir("google", media), pedir("bing", corta)]);
-    if (!hallado.misma.length) await pedir("google", otra || corta);
+  async function buscar(nota, alAvanzar) {
+    const { busquedas4: busquedas } = await chrome.storage.local.get({ busquedas4: {} });
+    if (Date.now() - busquedas[nota.titulo]?.t < RECUERDO) return { hallado: busquedas[nota.titulo].h };
+    if (nota.ruta && !nota.hora) Object.assign(nota, await detalles(nota.ruta).catch(() => ({})));
+    const errores = [];
+    const hallado = await DFX.buscar(nota, async (fuente, palabras, dias) => {
+      const r = await chrome.runtime.sendMessage({ tipo: "buscar", fuente, palabras, dias }).catch(() => ({ error: "recarga la página" }));
+      if (!r?.xml) { errores.push(r?.error || "sin respuesta"); return []; }
+      return leerNotas(r.xml, fuente);
+    }, alAvanzar);
     if (!errores.length && hallado.misma.length) { // lo que no apareció se vuelve a buscar la próxima vez
       const otras = Object.entries(busquedas).filter(([, b]) => Date.now() - b.t < RECUERDO).slice(-40);
-      const limpia = l => l.map(({ titulo, enlace, medio, fecha, pago }) => ({ titulo, enlace, medio, fecha, pago }));
-      chrome.storage.local.set({ busquedas3: Object.fromEntries([...otras, [titulo, { t: Date.now(), h: { misma: limpia(hallado.misma), tema: limpia(hallado.tema) } }]]) });
+      const corta = l => l.map(({ titulo, enlace, medio, fecha, pago }) => ({ titulo, enlace, medio, fecha, pago }));
+      chrome.storage.local.set({ busquedas4: Object.fromEntries([...otras, [nota.titulo, { t: Date.now(), h: { misma: corta(hallado.misma), tema: corta(hallado.tema) } }]]) });
     }
     return { hallado, error: errores[0] };
   }
 
   // Para seguir buscando a mano: abre el buscador con las palabras que distinguen la noticia.
-  function aMano(titulo) {
-    const palabras = DFX.consultas(titulo)[1] || DFX.consultas(titulo)[0] || titulo, p = nodo("p", "mano", "Buscar más en ");
-    for (const [nombre, url, mas] of [["Google Noticias", "https://news.google.com/search", { hl: "es-419", gl: "CL", ceid: "CL:es-419" }], ["Bing Noticias", "https://www.bing.com/news/search", {}]]) {
-      const a = nodo("a", "", nombre); a.href = url + "?" + new URLSearchParams({ q: palabras, ...mas }); a.target = "_blank"; a.rel = "noopener noreferrer";
-      p.append(a, nombre.startsWith("G") ? " o " : "");
-    }
+  const BUSCADORES = [["Google Noticias", "https://news.google.com/search", { hl: "es-419", gl: "CL", ceid: "CL:es-419" }], ["Bing Noticias", "https://www.bing.com/news/search", {}]];
+  const palabrasDe = nota => { const { precisas: p } = DFX.consultas(nota.titulo, nota.bajada); return p.at(-1) || nota.titulo; };
+  const urlA = (i, nota) => BUSCADORES[i][1] + "?" + new URLSearchParams({ q: palabrasDe(nota), ...BUSCADORES[i][2] });
+  function aMano(nota) {
+    const p = nodo("p", "mano", "Buscar más en ");
+    BUSCADORES.forEach(([nombre], i) => {
+      const a = nodo("a", "", nombre); a.href = urlA(i, nota); a.target = "_blank"; a.rel = "noopener noreferrer";
+      p.append(a, i ? "" : " o ");
+    });
     return p;
   }
 
-  function mostrar({ misma, tema }, titulo) {
+  function mostrar({ misma, tema }, nota) {
     panel.lista.replaceChildren();
     for (const [nombre, grupo] of [["Parece la misma noticia", misma], ["Sobre el mismo tema", tema]]) {
       if (!grupo.length) continue;
@@ -190,59 +197,64 @@
         panel.lista.append(a);
       }
     }
-    panel.lista.append(aMano(titulo));
+    panel.lista.append(aMano(nota));
   }
 
-  // ---------- Botón bajo el titular de una nota cerrada: abre la misma noticia en el mejor medio hallado ----------
+  // ---------- Botón bajo el titular de una nota que no abre: lleva a lo mejor que haya, y siempre a alguna parte ----------
   let boton;
-  function ponerBoton(titulo, motivo) {
+  function ponerBoton(nota, motivo) {
     const h1 = document.querySelector("h1");
     if (!h1 || boton) return;
     const caja = document.createElement("div"), s = caja.attachShadow({ mode: "open" });
     s.innerHTML = `<style>
       :host { all: initial; display: block; }
       a { display: block; box-sizing: border-box; max-width: 640px; margin: 16px 0 14px; padding: 12px 18px; border-radius: 8px; background: #17643a; color: #fff; text-decoration: none; cursor: pointer; font: 14px/1.35 system-ui, sans-serif; }
-      a:hover { background: #0f4c2b; } a:focus-visible { outline: 3px solid #f5821f; outline-offset: 2px; }
+      a:hover { background: #0f4c2b; } a.tema { background: #1d4f91; } a.tema:hover { background: #163d70; } a:focus-visible { outline: 3px solid #f5821f; outline-offset: 2px; }
       b { display: block; font-size: 18px; }
     </style><a role="button" tabindex="0"><b></b><span></span></a>`;
     const a = s.querySelector("a");
     boton = { a, motivo, grande: s.querySelector("b"), chico: s.querySelector("span") };
-    const alPanel = e => { if (!a.href && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirPanel(titulo); } };
+    const alPanel = e => { if (!a.href && (e.type === "click" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirPanel(nota); } };
     a.addEventListener("click", alPanel); a.addEventListener("keydown", alPanel);
     h1.after(caja);
-    pintarBoton();
+    pintarBoton(nota);
   }
-  function pintarBoton(hallado) {
+  function pintarBoton(nota, hallado, error) {
     if (!boton) return;
-    const n = hallado && (hallado.misma.find(x => !x.pago) || hallado.misma[0]);
-    if (n) {
-      Object.assign(boton.a, { href: n.enlace, target: "_blank", rel: "noopener noreferrer" }); boton.a.removeAttribute("role");
-      boton.grande.textContent = "Leer en " + n.medio + " →";
-      boton.chico.textContent = n.titulo + (n.pago ? " · puede pedir suscripción" : "");
-    } else {
-      boton.grande.textContent = "Buscar en otros medios";
-      boton.chico.textContent = hallado ? "No encontré la misma noticia. Aquí puedes ver temas parecidos y seguir buscando." : boton.motivo;
+    const lleva = (href, grande, chico, clase = "") => {
+      Object.assign(boton.a, { href, target: "_blank", rel: "noopener noreferrer", className: clase }); boton.a.removeAttribute("role");
+      boton.grande.textContent = grande; boton.chico.textContent = chico;
+    };
+    const mejor = l => l.find(x => !x.pago) || l[0], dePago = n => n.pago ? " · puede pedir suscripción" : "";
+    const igual = hallado && mejor(hallado.misma), tema = hallado && mejor(hallado.tema);
+    if (igual) lleva(igual.enlace, "Leer en " + igual.medio + " →", igual.titulo + dePago(igual));
+    else if (tema) lleva(tema.enlace, "Sobre este tema en " + tema.medio + " →", tema.titulo + dePago(tema), "tema");
+    else if (hallado && !error) lleva(urlA(0, nota), "Seguir en Google Noticias →", "La búsqueda ya va escrita: " + palabrasDe(nota), "tema");
+    else { boton.grande.textContent = "Buscar en otros medios"; boton.chico.textContent = error ? `No hubo conexión con el buscador (${error}). Pulsa para probar de nuevo.` : boton.motivo; }
+  }
+
+  async function abrirPanel(nota, solo) {
+    if (!panel) crearPanel();
+    const mio = ++turno;
+    panel.caja.hidden = false; panel.sobre.textContent = nota.titulo;
+    panel.lista.replaceChildren(nodo("p", "aviso", "Buscando…"));
+    const { hallado, error } = await buscar(nota, h => { if (mio === turno) mostrar(h, nota); });
+    if (nota.titulo === tituloNota()) pintarBoton(nota, hallado, error);
+    if (mio !== turno) return;
+    if (hallado.misma.length || hallado.tema.length) mostrar(hallado, nota);
+    else if (solo) panel.caja.hidden = true; // se abrió sin pedirlo y no hay qué mostrar: basta el botón
+    else {
+      mostrar(hallado, nota);
+      panel.lista.prepend(nodo("p", "aviso", error ? `No pude buscar ahora (${error}). Prueba de nuevo en unos minutos.` : "Sigue la búsqueda aquí; las palabras ya van escritas:"));
     }
   }
 
-  async function abrirPanel(titulo) {
-    if (!panel) crearPanel();
-    const mio = ++turno;
-    panel.caja.hidden = false; panel.sobre.textContent = titulo;
-    panel.lista.replaceChildren(nodo("p", "aviso", "Buscando…"));
-    const { hallado, error } = await buscar(titulo, h => { if (mio === turno) mostrar(h, titulo); });
-    if (titulo === tituloNota()) pintarBoton(hallado);
-    if (mio !== turno) return;
-    if (hallado.misma.length || hallado.tema.length) mostrar(hallado, titulo);
-    else panel.lista.replaceChildren(nodo("p", "aviso", error
-      ? `No pude buscar ahora (${error}). Prueba de nuevo en unos minutos.`
-      : "No apareció en Google ni en Bing con las palabras del titular."), aMano(titulo));
-  }
-
   // ---------- Arranque ----------
-  const tituloNota = () => (document.querySelector("h1")?.textContent || document.querySelector('meta[property="og:title"]')?.content || "").replace(/\s+/g, " ").trim();
+  const tituloNota = () => limpio(document.querySelector("h1")?.textContent || document.querySelector('meta[property="og:title"]')?.content);
   const dato = n => document.querySelector(`meta[name="cXenseParse:${n}"]`)?.content;
   const accesoNota = dato("dfc-acceso"), tipoNota = tipoDe(accesoNota, dato("dfc-fid"));
+
+  const estaNota = () => ({ titulo: tituloNota(), bajada: document.querySelector('meta[property="og:description"]')?.content || "", hora: dato("recs:publishtime") });
 
   // Nota de cupo: si DF la corta, muestra su oferta dentro del texto. Solo se mira si está; no se toca.
   function vigilarCupo(alCortar) {
@@ -256,20 +268,20 @@
   chrome.runtime.onMessage.addListener((m, quien, responder) => {
     if (m?.tipo !== "buscar-esta") return;
     const t = accesoNota !== undefined && tituloNota();
-    if (t) abrirPanel(t);
+    if (t) abrirPanel(estaNota());
     responder({ ok: !!t });
   });
   const CLASES = { soloLibres: "dfx-solo-libres", ocultarAsistente: "dfx-sin-asistente" };
   chrome.storage.onChanged.addListener(c => { for (const k in CLASES) if (c[k]) pagina.classList.toggle(CLASES[k], !!c[k].newValue); });
 
-  chrome.storage.local.remove(["busquedas", "memoria"]); // datos de versiones anteriores
+  chrome.storage.local.remove(["busquedas", "busquedas3", "memoria"]); // datos de versiones anteriores
   chrome.storage.local.get({ memoria2: {}, soloLibres: false, ocultarAsistente: false, buscarSolo: true }).then(o => {
     for (const [r, v] of Object.entries(o.memoria2)) if (vigente(v)) memoria[r] = v;
     for (const k in CLASES) pagina.classList.toggle(CLASES[k], o[k]);
     revisar();
     let espera; new MutationObserver(() => { clearTimeout(espera); espera = setTimeout(revisar, 400); }).observe(document.body, { childList: true, subtree: true });
-    const titulo = tituloNota(), ayudar = motivo => { ponerBoton(titulo, motivo); if (o.buscarSolo) abrirPanel(titulo); };
-    if (!tipoNota || !titulo) return;
+    const nota = estaNota(), ayudar = motivo => { ponerBoton(nota, motivo); if (o.buscarSolo) abrirPanel(nota, true); };
+    if (!tipoNota || !nota.titulo) return;
     recordar(location.pathname, tipoNota);
     if (tipoNota === "full") ayudar("Esta nota es para suscriptores de DF.");
     if (tipoNota === "cupo") vigilarCupo(() => { recordar(location.pathname, "muro"); ayudar("Se acabaron tus lecturas gratis de DF por ahora."); });

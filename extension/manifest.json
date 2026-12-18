@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DF: qué puedo leer",
-  "version": "2.3",
+  "version": "2.4",
   "description": "En df.cl quita lo que tapa las noticias, marca qué notas abren, gastan cupo o están cerradas, y las busca en otros medios.",
   "icons": { "16": "icono16.png", "48": "icono48.png", "128": "icono128.png" },
   "permissions": ["storage"],

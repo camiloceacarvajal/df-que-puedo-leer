@@ -28,7 +28,15 @@ Pulsa cualquiera de las tres últimas para buscar esa noticia en otros medios.
 
 ![Nota de ejemplo con el botón verde «Leer en Diario Ejemplo» y el panel «En otros medios»](docs/otros-medios.png)
 
-Al abrir una nota cerrada, o una que DF corta por falta de cupo, aparece un **botón verde** que lleva al mejor resultado, y un panel con el resto. Primero van los medios que no piden suscripción.
+Al abrir una nota cerrada, o una que DF corta por falta de cupo, aparece un botón bajo el titular. Siempre lleva a alguna parte:
+
+| Botón | Qué encontró |
+|---|---|
+| **Verde: «Leer en …»** | La misma noticia en otro medio. |
+| **Azul: «Sobre este tema en …»** | No la misma, pero sí una noticia del mismo tema. |
+| **Azul: «Seguir en Google Noticias»** | Nada parecido. Abre Google Noticias con la búsqueda ya escrita. |
+
+Un panel muestra el resto. Primero van los medios que no piden suscripción. En una nota que sí abre, usa el icono de la extensión y **Buscar esta nota en otros medios**.
 
 ### 3. Quita lo que tapa la página
 
@@ -52,7 +60,9 @@ Con el icono de la extensión puedes **ocultar las notas cerradas**, apagar la b
 <details>
 <summary><b>¿Siempre encuentra la noticia?</b></summary>
 
-No. En una prueba con 50 notas cerradas propuso «la misma noticia» en 28, y unas 20 lo eran claramente. Las entrevistas, columnas y exclusivas casi nunca están en otra parte. Mira el titular antes de abrirla.
+No siempre la misma. En una prueba del 17-12-2026 con 137 titulares de DF encontró la misma noticia en 103, algo del mismo tema en 22 y nada en 12. Al revisar a mano 54 de esos aciertos, unos 4 eran parecidos pero no la misma noticia. Mira el titular antes de abrirla.
+
+Las notas diarias del mercado («Dólar cierra a la baja…») solo se emparejan con notas del mismo día y del mismo sentido. Las entrevistas, columnas y exclusivas casi nunca están en otra parte: ahí el botón te deja la búsqueda escrita en Google Noticias.
 </details>
 
 <details>
@@ -64,7 +74,7 @@ Porque DF llama «libres» a esas notas, pero las corta cuando se acaban tus lec
 <details>
 <summary><b>¿Qué datos envía?</b></summary>
 
-A Google Noticias y Bing Noticias, solo entre 2 y 6 palabras del titular, sin cookies ni cuenta. A df.cl le pide las notas que no traen candado, para leer su tipo. Lo demás queda en tu navegador.
+A Google Noticias y Bing Noticias, solo entre 2 y 6 palabras del titular o de su resumen, sin cookies ni cuenta. A df.cl le pide las notas que no traen candado, para leer su tipo, y el resumen y la hora de la nota que buscas. Lo demás queda en tu navegador.
 </details>
 
 <details>

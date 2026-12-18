@@ -7,7 +7,7 @@
 | Manifiesto | MV3, JavaScript sin dependencias ni compilación |
 | Permisos | `storage`, y acceso a Google Noticias y Bing Noticias para buscar |
 | Dónde corre | Solo en `df.cl` y en la ventana de invitación de DF (`buy.tinypass.com`) |
-| Versión | 2.3 |
+| Versión | 2.4 |
 
 ## Cómo decide la etiqueta
 
@@ -26,15 +26,24 @@ GASTA CUPO abiertas seguidas, DF cortó 2, y las 2 pasaron a SIN CUPO.
 
 ## Cómo busca
 
-1. `busqueda.js` elige entre 2 y 6 palabras del titular: prefiere nombres propios, siglas, cifras y sustantivos antes que verbos.
-2. `fondo.js` las consulta en los RSS de Google Noticias y Bing Noticias. Si hay pocos resultados, prueba con otras palabras.
-3. `busqueda.js` compara los titulares (iguala plurales y sinónimos), les pone nota y los ordena.
-4. `pagina.js` muestra el panel y el botón. Guarda los resultados 3 horas para no repetir la consulta.
+1. `busqueda.js` elige entre 2 y 6 palabras del titular y del resumen de DF: prefiere nombres propios, siglas, temas de mercado
+   (dólar, Ipsa, cobre…), cifras y sustantivos antes que verbos. La primera palabra del titular cuenta como nombre si aparece con
+   mayúscula en el resumen o a mitad de los titulares de otros medios.
+2. `fondo.js` las consulta en los RSS de Google Noticias y Bing Noticias, en un rango de días que depende de la edad de la nota. Si no
+   aparece la misma noticia, prueba consultas más amplias. Bing da la hora de California como si fuera la universal: se le suman 8 horas.
+3. `busqueda.js` compara los titulares (iguala plurales y sinónimos), les pone nota y separa «la misma noticia» de «el mismo tema».
+   Para ser la misma debe compartir nombres y palabras clave del titular de DF (el resumen solo ayuda a encontrar el tema) y haber
+   salido como mucho dos días y medio antes, salvo que se parezca mucho.
+4. Las notas diarias del mercado («Dólar cierra a la baja…») solo se emparejan con notas del mismo día de Santiago y del mismo
+   sentido (sube o baja). Si el tema es el dólar, el medio debe ser chileno o hablar de Chile, para no mezclar el dólar en Perú o México.
+5. `pagina.js` muestra el botón (verde, azul o «Seguir en Google Noticias») y el panel. Guarda los resultados 3 horas para no repetir
+   la consulta.
 
 ## Límites
 
-- No encuentra todo. Medido el 17-12-2026 con 50 notas cerradas: propuso «la misma noticia» en 28, y al leerlas unas 20 lo eran
-  claramente. Mira el titular antes de abrirla.
+- No siempre encuentra la misma. Medido el 17-12-2026 con 137 titulares de DF (68 para ajustar y 69 de control, que no se usaron
+  para ajustar): misma noticia en 103, mismo tema en 22, nada en 12. En el grupo de control la 2.3 daba 52 y 7 sin nada; la 2.4, 54 y 5.
+  Al revisar a mano los 54 aciertos del control, unos 4 eran parecidos pero no la misma. Mira el titular antes de abrirla.
 - Las entrevistas, columnas y exclusivas casi nunca están en otra parte.
 - Depende de cómo está hecha la página de DF: si la cambian, algo puede dejar de funcionar.
 
