@@ -36,7 +36,7 @@ Al abrir una nota cerrada, o una que DF corta por falta de cupo, aparece un bot�
 | **Azul: «Sobre este tema en …»** | No la misma, pero sí una noticia del mismo tema. |
 | **Azul: «Seguir en Google Noticias»** | Nada parecido. Abre Google Noticias con la búsqueda ya escrita. |
 
-Un panel muestra el resto. Primero van los medios que no piden suscripción. En una nota que sí abre, usa el icono de la extensión y **Buscar esta nota en otros medios**.
+Un panel muestra el resto. Primero van los medios que no piden suscripción. Si Google pide esperar, algo que pasa tras unas 40 búsquedas seguidas, sigue buscando solo en Bing durante 15 minutos. En una nota que sí abre, usa el icono de la extensión y **Buscar esta nota en otros medios**.
 
 ### 3. Quita lo que tapa la página
 
@@ -60,7 +60,7 @@ Con el icono de la extensión puedes **ocultar las notas cerradas**, apagar la b
 <details>
 <summary><b>¿Siempre encuentra la noticia?</b></summary>
 
-No siempre la misma. En una prueba del 17-12-2026 con 137 titulares de DF encontró la misma noticia en 103, algo del mismo tema en 22 y nada en 12. Al revisar a mano 54 de esos aciertos, unos 4 eran parecidos pero no la misma noticia. Mira el titular antes de abrirla.
+No siempre la misma. En una prueba del 17-12-2026 con 137 titulares de DF encontró la misma noticia en 103, algo del mismo tema en 22 y nada en 12. Al revisar a mano 54 de esos aciertos, unos 4 eran parecidos pero no la misma noticia. El 18-12-2026, con 57 titulares nuevos, la versión 2.5 encontró la misma noticia en 29 y solo 1 resultó equivocada; la 2.4 encontraba 30, con 2 equivocadas. Mira el titular antes de abrirla.
 
 Las notas diarias del mercado («Dólar cierra a la baja…») solo se emparejan con notas del mismo día y del mismo sentido. Las entrevistas, columnas y exclusivas casi nunca están en otra parte: ahí el botón te deja la búsqueda escrita en Google Noticias.
 </details>

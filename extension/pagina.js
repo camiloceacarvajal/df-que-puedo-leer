@@ -158,18 +158,19 @@
     const { busquedas4: busquedas } = await chrome.storage.local.get({ busquedas4: {} });
     if (Date.now() - busquedas[nota.titulo]?.t < RECUERDO) return { hallado: busquedas[nota.titulo].h };
     if (nota.ruta && !nota.hora) Object.assign(nota, await detalles(nota.ruta).catch(() => ({})));
-    const errores = [];
+    const errores = []; let respondieron = 0;
     const hallado = await DFX.buscar(nota, async (fuente, palabras, dias) => {
       const r = await chrome.runtime.sendMessage({ tipo: "buscar", fuente, palabras, dias }).catch(() => ({ error: "recarga la página" }));
       if (!r?.xml) { errores.push(r?.error || "sin respuesta"); return []; }
-      return leerNotas(r.xml, fuente);
+      respondieron++;
+      return leerNotas(r.xml, r.fuente || fuente); // si Google pidió esperar, la respuesta viene de Bing
     }, alAvanzar);
     if (!errores.length && hallado.misma.length) { // lo que no apareció se vuelve a buscar la próxima vez
       const otras = Object.entries(busquedas).filter(([, b]) => Date.now() - b.t < RECUERDO).slice(-40);
-      const corta = l => l.map(({ titulo, enlace, medio, fecha, pago }) => ({ titulo, enlace, medio, fecha, pago }));
+      const corta = l => l.map(({ titulo, enlace, medio, fecha, pago, fuerte }) => ({ titulo, enlace, medio, fecha, pago, fuerte }));
       chrome.storage.local.set({ busquedas4: Object.fromEntries([...otras, [nota.titulo, { t: Date.now(), h: { misma: corta(hallado.misma), tema: corta(hallado.tema) } }]]) });
     }
-    return { hallado, error: errores[0] };
+    return { hallado, error: respondieron ? undefined : errores[0] }; // con que un buscador responda, no es un error
   }
 
   // Para seguir buscando a mano: abre el buscador con las palabras que distinguen la noticia.
@@ -226,7 +227,7 @@
       boton.grande.textContent = grande; boton.chico.textContent = chico;
     };
     const mejor = l => l.find(x => !x.pago) || l[0], dePago = n => n.pago ? " · puede pedir suscripción" : "";
-    const igual = hallado && mejor(hallado.misma), tema = hallado && mejor(hallado.tema);
+    const igual = hallado && mejor(hallado.misma), tema = hallado && mejor(hallado.tema.filter(x => x.fuerte !== false)); // el botón azul solo si comparte un nombre o tema
     if (igual) lleva(igual.enlace, "Leer en " + igual.medio + " →", igual.titulo + dePago(igual));
     else if (tema) lleva(tema.enlace, "Sobre este tema en " + tema.medio + " →", tema.titulo + dePago(tema), "tema");
     else if (hallado && !error) lleva(urlA(0, nota), "Seguir en Google Noticias →", "La búsqueda ya va escrita: " + palabrasDe(nota), "tema");

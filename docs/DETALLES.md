@@ -7,7 +7,7 @@
 | Manifiesto | MV3, JavaScript sin dependencias ni compilación |
 | Permisos | `storage`, y acceso a Google Noticias y Bing Noticias para buscar |
 | Dónde corre | Solo en `df.cl` y en la ventana de invitación de DF (`buy.tinypass.com`) |
-| Versión | 2.4 |
+| Versión | 2.5 |
 
 ## Cómo decide la etiqueta
 
@@ -28,15 +28,22 @@ GASTA CUPO abiertas seguidas, DF cortó 2, y las 2 pasaron a SIN CUPO.
 
 1. `busqueda.js` elige entre 2 y 6 palabras del titular y del resumen de DF: prefiere nombres propios, siglas, temas de mercado
    (dólar, Ipsa, cobre…), cifras y sustantivos antes que verbos. La primera palabra del titular cuenta como nombre si aparece con
-   mayúscula en el resumen o a mitad de los titulares de otros medios.
+   mayúscula en el resumen, o si los otros medios la escriben con mayúscula y nunca con minúscula. Una de las dos primeras búsquedas
+   la incluye («Avla aumento capital…»). No parte nombres («Buenos Aires») ni toma una dirección («Av. Santa María 5542») por un
+   nombre. «Ley», «Seremi» o «Navidad» cuentan como palabras comunes.
 2. `fondo.js` las consulta en los RSS de Google Noticias y Bing Noticias, en un rango de días que depende de la edad de la nota. Si no
    aparece la misma noticia, prueba consultas más amplias. Bing da la hora de California como si fuera la universal: se le suman 8 horas.
+   Google corta si se le pide mucho seguido (unas 40 búsquedas): cuando responde «espera», `fondo.js` busca solo en Bing por
+   15 minutos. Si Bing falla una vez, lo prueba de nuevo a los 2,5 segundos.
 3. `busqueda.js` compara los titulares (iguala plurales y sinónimos), les pone nota y separa «la misma noticia» de «el mismo tema».
    Para ser la misma debe compartir nombres y palabras clave del titular de DF (el resumen solo ayuda a encontrar el tema) y haber
-   salido como mucho dos días y medio antes, salvo que se parezca mucho.
+   salido como mucho dos días y medio antes, salvo que se parezca mucho. Además, compartir un solo nombre no basta: hace falta una
+   palabra útil más, dos nombres distintos o cuatro palabras del titular. Así «Concha y Toro gana un premio» no pasa por «Los planes
+   de Concha y Toro». Para «el mismo tema» basta un nombre o dos palabras útiles en común; lo demás se descarta como ruido.
 4. Las notas diarias del mercado («Dólar cierra a la baja…») solo se emparejan con notas del mismo día de Santiago y del mismo
    sentido (sube o baja). Si el tema es el dólar, el medio debe ser chileno o hablar de Chile, para no mezclar el dólar en Perú o México.
-5. `pagina.js` muestra el botón (verde, azul o «Seguir en Google Noticias») y el panel. Guarda los resultados 3 horas para no repetir
+5. `pagina.js` muestra el botón (verde, azul o «Seguir en Google Noticias») y el panel. El azul solo lleva a una nota que comparte
+   un nombre con la de DF. Si ningún buscador respondió, el botón ofrece probar de nuevo. Guarda los resultados 3 horas para no repetir
    la consulta.
 
 ## Límites
@@ -44,6 +51,10 @@ GASTA CUPO abiertas seguidas, DF cortó 2, y las 2 pasaron a SIN CUPO.
 - No siempre encuentra la misma. Medido el 17-12-2026 con 137 titulares de DF (68 para ajustar y 69 de control, que no se usaron
   para ajustar): misma noticia en 103, mismo tema en 22, nada en 12. En el grupo de control la 2.3 daba 52 y 7 sin nada; la 2.4, 54 y 5.
   Al revisar a mano los 54 aciertos del control, unos 4 eran parecidos pero no la misma. Mira el titular antes de abrirla.
+- Medido el 18-12-2026 con 57 titulares nuevos (Google pidió esperar a mitad de la prueba, así que muchas consultas fueron a Bing):
+  la 2.4 dio «misma noticia» en 30, con 2 equivocadas a mano (una ley de arriendos de México por la «Ley del 5%», y un premio de
+  Concha y Toro por sus planes de crecimiento); la 2.5, en 29, con 1 (otro premio de Concha y Toro). En los 69 titulares de control
+  de la 2.4: 52 contra 51; la que perdió era otra noticia de Inditex.
 - Las entrevistas, columnas y exclusivas casi nunca están en otra parte.
 - Depende de cómo está hecha la página de DF: si la cambian, algo puede dejar de funcionar.
 

@@ -2,7 +2,7 @@
 const DFX = (() => {
   const VACIAS = new Set(("el la los las un una unos unas de del al a en y e o u que se su sus por para con sin sobre es son fue ser como más " +
     "mas pero lo le les ya no si tras ante entre desde hasta este esta estos estas ese esa hoy cómo qué quién cuál ha han hay así también " +
-    "pese según muy está están será serán tiene tienen cada todo toda todos todas hace medio nuevo nueva nuevos nuevas mil luego cuando donde " +
+    "antes pese según muy está están será serán tiene tienen cada todo toda todos todas hace medio nuevo nueva nuevos nuevas mil luego cuando donde " +
     "menos casi cerca cuyo cuya the and for otro otra otros otras uno dos bajo último últimos última últimas años sean sería serían ser hubo parte luego aún sólo solo " +
     "donde porque paso atrás vuelta mientras mediante durante contra hacia dentro fuera mismo misma").split(" "));
   // Medios que suelen pedir suscripción: se muestran al final.
@@ -36,7 +36,8 @@ const DFX = (() => {
 
   // Palabras que salen en casi toda noticia económica: calzar en ellas dice poco.
   const COMUNES = new Set(("chile chileno banco central gobierno empresa mercado millones dólares estado unido ministro presidente economía negocio " +
-    "sector proyecto anuncio nacional acuerdo billones industria año mes nivel país región plan riesgo semana día jueves viernes lunes martes miércoles parte caso fuerte peor mejor gran grande principal desempeño resultado clave ahora después primero vez").split(" ").map(raiz));
+    "sector proyecto anuncio nacional acuerdo billones industria año mes nivel país región plan riesgo semana día jueves viernes lunes martes miércoles parte caso fuerte peor mejor gran grande principal desempeño resultado clave ahora después primero vez " +
+    "ley ministra presidenta ejecutivo congreso nuevo nueva respuesta anticipado movimiento regreso apuesta oportunidad lección plan mundo navidad seremi").split(" ").map(raiz)); // «Ley» con mayúscula no es un nombre
   // Verbos del titular: cada diario usa otro, así que buscar con ellos esconde la noticia.
   const NO_VERBO = new Set("dólar mujer hogar militar lugar líder azúcar poder alquiler taller primer popular solar nuclear similar cáncer par bar mar ayer".split(" "));
   const VERBOS = new Set(("prepara preparan busca buscan anuncia anuncian advierte advierten destaca asegura afirma dice revela confirma confirman cierra cierran abre abren lanza lanzan presenta logra alcanza supera " +
@@ -53,6 +54,7 @@ const DFX = (() => {
   // Cuánto ayuda cada palabra a reconocer ESTA noticia.
   const ESTE_ANO = new Date().getFullYear();
   function clases(titulo, bajada = "") {
+    const calle = new Set((titulo.match(CALLE) || []).flatMap(c => palabras(c)));
     const primera = (palabras(titulo)[0] || ""), sale = new Map(); // «Javier Macaya…»: la primera palabra también es nombre
     const nombrePropio = /^[^\p{L}]*\p{Lu}\p{Ll}+\s\p{Lu}\p{Ll}/u.test(titulo) || (primera.length > 3 && new RegExp(`[\\p{Ll},;]\\s+${primera}\\b`, "u").test(titulo.slice(primera.length) + " " + bajada));
     for (const p of palabras(titulo)) {
@@ -60,14 +62,15 @@ const DFX = (() => {
       const minus = p.toLowerCase(), esPrimera = p === primera && /^\p{Lu}\p{Ll}/u.test(p) && !nombrePropio;
       const c = ano || (TEMAS.has(minus) ? "tema" : SIGLAS.has(p) ? "sigla" : /^\p{Lu}[\p{Lu}\d]+$/u.test(p) ? "propio" : COMUNES.has(raiz(p)) ? (/^\p{Lu}/u.test(p) && !esPrimera ? "comunMayus" : "comun")
         : /^\d/.test(p) ? "cifra" : /^\p{Lu}/u.test(p) && !esPrimera ? "propio" : esVerbo(minus) ? "verbo" : esPrimera ? "primera" : "normal");
-      if (!sale.has(p)) sale.set(p, c);
+      if (!sale.has(p)) sale.set(p, calle.has(p) ? "comun" : c);
     }
     return sale;
   }
 
   // Nombres de más de una palabra («Ricardo Hausmann», «Autopista Los Andes»): se buscan juntos, entre comillas.
   const FORMAS = [/\p{Lu}\p{L}*\p{Ll}\p{L}*(?:\s(?:del?\s)?\p{Lu}\p{L}*\p{Ll}\p{L}*)+/gu, /\p{Lu}[\p{L}\d]+(?:\s\p{Lu}[\p{L}\d]+)+/gu]; // sin siglas («Alejandra Cox») y con ellas («GTA VI»)
-  const nombres = t => [...new Set(FORMAS.flatMap(f => unificar(t.normalize("NFC")).match(f) || []))]
+  const CALLE = /\b(?:Av\.|Avda\.|Avenida|Calle|Pasaje)\s+(?:\p{Lu}[\p{L}.]*\s*){1,3}\d*/gu; // una dirección no es un nombre
+  const nombres = t => [...new Set(FORMAS.flatMap(f => unificar(t.normalize("NFC").replace(CALLE, " · ")).match(f) || []))]
     .map(n => n.replace(/^(El|La|Los|Las|De|En|Tras|Presidente|Presidenta|Ministro|Ministra)\s/, "").split(" ").slice(0, 4).join(" ").replace(/(\sdel?)+$/, ""))
     .filter((n, i, todos) => n.includes(" ") && !todos.some((m, j) => j < i && (m.includes(n) || n.includes(m))) && !/^(Comisi[oó]n|C[aá]mara|Ministerio|Subsecretar|Diario|Corte|Tribunal|Consejo|Banco Central|Superintendencia|Servicio|Regi[oó]n|Universidad)/.test(n) && palabras(n).filter(p => !COMUNES.has(raiz(p)) && !SIGLAS.has(p)).length >= 2);
 
@@ -96,18 +99,23 @@ const DFX = (() => {
     const enChile = /\bChile\b/.test(titulo) ? "Chile" : "", organo = (titulo + " " + bajada).match(/Banco Central|Senado|Corte Suprema|Contraloría|CMF|AFP|SII|FNE|TDLC|Codelco|Enap|CPC|Sofofa|[Ii]sapres?/)?.[0] || "", citado = titulo.match(/:\s*["“«](.+)/)?.[1] || "";
     const peso = p => PARA_BUSCAR[cl.get(p)] + Math.min(p.length, 12) + (nucleo.has(p) ? 22 : 0) - 10 * ps.indexOf(p) / ps.length;
     const orden = [...ps].sort((a, b) => peso(b) - peso(a));
-    const toma = lista => { const s = new Set(lista); return ps.filter(p => s.has(p)).join(" "); };
+    const toma = lista => { // en el orden del titular, sin partir un nombre («Buenos» sin «Aires»)
+      const s = new Set(lista), nombre = p => ["propio", "tema"].includes(cl.get(p));
+      ps.forEach((p, i) => { if (s.has(p) && nombre(p) && nombre(ps[i + 1]) && /^\p{Lu}/u.test(ps[i + 1])) s.add(ps[i + 1]); });
+      return ps.filter(p => s.has(p)).join(" ");
+    };
     const dia = diaria(titulo);
     if (dia) {
       const tema = dia.tema === "wall" ? "Wall Street" : ps.find(p => sinTilde(p) === dia.tema), verbo = dia.rumbo < 0 ? "cae" : dia.rumbo > 0 ? "sube" : "cierra", otro = orden.find(p => p !== tema && cl.get(p) === "tema") || "";
       const pais = ["dolar", "ipsa", "cobre"].includes(dia.tema) ? "Chile" : "";
       return { precisas: [`${tema} ${verbo} ${otro} ${pais}`, `${tema} cierra ${dia.rumbo < 0 ? "baja" : dia.rumbo > 0 ? "alza" : ""} ${otro}`, `${tema} hoy ${pais} cierre`].map(q => q.replace(/\s+/g, " ").trim()), amplias: [`${tema} ${pais}`.trim()] };
     }
+    const pri = [...cl].find(([, c]) => c === "primera")?.[0]; // ¿«Avla…» es un nombre o «Noches…» una palabra? Una de las dos primeras búsquedas lo prueba
     const fuertes = orden.filter(p => ["propio", "tema"].includes(cl.get(p))), normales = orden.filter(p => ["normal", "primera", "sigla"].includes(cl.get(p)));
     const deBajada = [...clases(bajada)].filter(([p, c]) => c === "propio" && !cl.has(p)).map(([p]) => p), nom = nombres(titulo)[0], nomB = nombres(bajada)[0];
     const base = nom ? `"${nom}"` : fuertes[0] || normales[0] || "", resto = [...fuertes, ...normales].filter(p => !base.includes(p));
     return {
-      precisas: [...new Set([toma(orden.slice(0, 5)), toma(orden.slice(0, 4)), toma([...fuertes.slice(0, 2), ...normales.slice(0, 2)]), toma(orden.slice(0, 3))])].filter(Boolean),
+      precisas: [...new Set([toma(orden.slice(0, 5)), pri && !orden.slice(0, 5).includes(pri) ? toma([pri, ...orden.slice(0, 3)]) : toma(orden.slice(0, 4)), toma([...fuertes.slice(0, 2), ...normales.slice(0, 2)]), toma(orden.slice(0, 3))])].filter(Boolean),
       amplias: [...new Set([nomB ? `"${nomB}"` : deBajada.length ? [fuertes[0] || normales[0], ...deBajada.slice(0, 2)].join(" ") : "", [base, resto.find(p => !citado.includes(p)) && !citado ? resto[0] : enChile || resto[0]].filter(Boolean).join(" "),
         citado && organo ? [fuertes.find(p => citado.includes(p)), organo].filter(Boolean).join(" ") : "", nom && `"${nom}"`, organo && fuertes[0] ? `${fuertes[0]} ${organo}` : toma([...fuertes, ...normales].slice(0, 2))])].filter(q => q && q.length > 4)
     };
@@ -123,8 +131,10 @@ const DFX = (() => {
     const gente = [...new Set([...nombres(titulo), ...nombres(bajada)])].map(n => palabras(n).map(raiz)); // cada nombre cuenta como una sola coincidencia
     const deHoy = diaria(titulo), cuando = Date.parse(hora) || ahora, extra = new Set([...clases(bajada)].filter(([, c]) => c === "propio").map(([p]) => raiz(p)));
     const pesos = new Map(), fuertes = new Set(), comunesT = new Set();
-    const mayus = new Set(); // palabras que otros medios escriben con mayúscula a mitad de frase: son nombres
-    for (const n of notas) for (const p of palabras(n.titulo).slice(1)) if (/^\p{Lu}/u.test(p)) mayus.add(raiz(p));
+    const grupos = (unificar(titulo.normalize("NFC")).match(/\p{Lu}[\p{L}\d.]*(?:\s+(?:(?:y|de|del|la|las|los)\s+)?\p{Lu}[\p{L}\d.]*)*/gu) || []).map(g => palabras(g).map(raiz)); // «Puerto Natales», «Concha y Toro»: cada uno es una sola cosa
+    const mayus = new Set(), minus = new Set(); // lo que otros medios escriben con mayúscula a mitad de frase, y nunca con minúscula, es un nombre («Avla», «Latam»)
+    for (const n of notas) for (const p of palabras(n.titulo).slice(1)) (/^\p{Lu}/u.test(p) ? mayus : minus).add(raiz(p));
+    for (const r of minus) mayus.delete(r);
     for (let [p, c] of clases(titulo, bajada)) { const r = raiz(p); if (c === "primera" && mayus.has(r) && !COMUNES.has(r)) c = "propio"; pesos.set(r, Math.max(pesos.get(r) || 0, VALE[c])); if (c === "propio" || c === "tema") fuertes.add(r); if (/^(comun|verbo)/.test(c)) comunesT.add(r); }
     const total = [...pesos.values()].reduce((a, b) => a + b, 0) || 1;
     const vistas = new Set(), salida = [];
@@ -150,12 +160,16 @@ const DFX = (() => {
       } else {
       let mas = 0; for (const r of extra) if (!pesos.has(r) && suyas.has(r)) mas++; // nombres que DF pone en la bajada
       const sinBajada = puntos / total; nota = (puntos + Math.min(mas, 2) * 0.4) / total;
+      if (!propios && utiles < 2) continue; // sin un nombre en común, al menos dos palabras útiles: si no, es ruido («prueba antes de Navidad»)
       if (comunes + mas < 2 || nota < 0.22 || (nota < 0.35 && !propios) || (nota < 0.28 && fuertes.size > 2 && !mas)) continue;
       let unidades = 0, entero = false; const enNombre = new Set(gente.flat());
       for (const g of gente) { const j = g.filter(r => delTitulo.has(r)).length; if (j === g.length) { unidades++; entero = true; } else if (j) unidades += 0.5; }
       for (const [r] of pesos) if (!enNombre.has(r) && !comunesT.has(r) && suyas.has(r)) unidades++;
       if (unidades < 2 && !(entero && deChile)) continue;
-      misma = sinBajada >= (fuertes.size ? 0.425 : 0.55) && comunes >= 3 && utiles >= 2 && (propios > 0 || nota >= 0.7 || (!fuertes.size && utiles >= 3)) && (atraso < 2.5 || sinBajada >= 0.6) && !(fuertes.size === 0 && comunes < 4);
+      let contenido = 0; for (const [r] of pesos) if (delTitulo.has(r) && !fuertes.has(r) && !comunesT.has(r)) contenido++;
+      const cosas = grupos.filter(g => g.some(r => fuertes.has(r) && delTitulo.has(r))).length;
+      let enTitulo = 0; for (const [r] of pesos) if (delTitulo.has(r)) enTitulo++;
+      misma = (contenido >= 1 || cosas >= 2 || enTitulo >= 4) && sinBajada >= (fuertes.size ? 0.425 : 0.55) && comunes >= 3 && utiles >= 2 && (propios > 0 || nota >= 0.7 || (!fuertes.size && utiles >= 3)) && (atraso < 2.5 || sinBajada >= 0.6) && !(fuertes.size === 0 && comunes < 4);
       }
       const firma = [...delTitulo].sort().join(" ");
       if (vistas.has(firma) || vistas.has(host + casa)) continue;
@@ -169,7 +183,7 @@ const DFX = (() => {
     // Primero lo más parecido; entre parecidas, lo más nuevo y lo que no pide suscripción.
     const valor = n => n.nota - (n.pago ? 0.15 : 0) - Math.min(10, (ahora - n.fecha) / 864e5) * 0.02, orden = (a, b) => valor(b) - valor(a);
     // Un mismo medio no llena la lista.
-    const lista = (misma, n) => { const por = {}; return salida.filter(x => x.misma === misma).sort(orden).filter(x => (por[x.medio] = (por[x.medio] || 0) + 1) <= 2).slice(0, n).map(({ raices, propios, ...x }) => x); };
+    const lista = (misma, n) => { const por = {}; return salida.filter(x => x.misma === misma).sort(orden).filter(x => (por[x.medio] = (por[x.medio] || 0) + 1) <= 2).slice(0, n).map(({ raices, propios, ...x }) => ({ ...x, fuerte: propios > 0 })); };
     return { misma: lista(true, 6), tema: lista(false, 4) };
   }
 
