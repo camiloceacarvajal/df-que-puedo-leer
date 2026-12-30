@@ -2,7 +2,7 @@
 
 # DF: qué puedo leer
 
-**Extensión para Brave y Chrome que te dice qué notas de [df.cl](https://www.df.cl) puedes abrir, y busca las demás en otros medios.**
+**Extensión para Brave, Chrome y Edge que te dice qué notas de [df.cl](https://www.df.cl) puedes abrir, y busca las demás en otros medios.**
 También quita el anuncio que tapa la página.
 
 [**⬇ Descargar**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) · [Instalar](#instalar) · [Preguntas](#preguntas) · [Detalles técnicos](docs/DETALLES.md)
@@ -46,10 +46,12 @@ Oculta el anuncio emergente y cierra la ventana «Sigue leyendo con DF» con su 
 
 ## Instalar
 
-1. [**Descarga el ZIP**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) y descomprímelo en una carpeta que no vayas a borrar.
-2. Escribe `brave://extensions` en la barra de direcciones (en Chrome, `chrome://extensions`).
+1. [**Descarga el ZIP**](https://github.com/camiloceacarvajal/df-que-puedo-leer/archive/refs/heads/main.zip) y descomprímelo en una carpeta que no vayas a borrar (también hay un [ZIP listo para cargar](https://github.com/camiloceacarvajal/df-que-puedo-leer/releases/latest) en Releases).
+2. Escribe `brave://extensions` en la barra de direcciones (en Chrome, `chrome://extensions`; en Edge, `edge://extensions`).
 3. Enciende **Modo de desarrollador**, arriba a la derecha.
-4. Pulsa **Cargar descomprimida** y elige la carpeta `extension`, que está dentro de `df-que-puedo-leer-main`.
+4. Pulsa **Cargar descomprimida** y elige la carpeta `extension` (donde está `manifest.json`).
+
+> **En Windows:** si usas «Extraer todo…» sobre el ZIP del repositorio, Windows crea una carpeta `df-que-puedo-leer-main` dentro de otra; abre la interior y elige `extension`. Si bajas el ZIP desde [Releases](https://github.com/camiloceacarvajal/df-que-puedo-leer/releases/latest), `manifest.json` queda directo dentro de la carpeta descomprimida.
 
 Listo. Recarga df.cl.
 
@@ -75,6 +77,12 @@ Porque DF llama «libres» a esas notas, pero las corta cuando se acaban tus lec
 <summary><b>¿Qué datos envía?</b></summary>
 
 A Google Noticias y Bing Noticias, solo entre 2 y 6 palabras del titular o de su resumen, sin cookies ni cuenta. A df.cl le pide las notas que no traen candado, para leer su tipo, y el resumen y la hora de la nota que buscas. Lo demás queda en tu navegador.
+</details>
+
+<details>
+<summary><b>Dice «No se ha podido cargar el archivo de manifiesto»</b></summary>
+
+Elegiste la carpeta equivocada. El navegador necesita la carpeta `extension` (la que contiene `manifest.json`), no `df-que-puedo-leer-main`. En Windows, «Extraer todo…» suele dejar una carpeta `df-que-puedo-leer-main` dentro de otra: entra a la interior y elige `extension`, o usa el ZIP de [Releases](https://github.com/camiloceacarvajal/df-que-puedo-leer/releases/latest).
 </details>
 
 <details>
